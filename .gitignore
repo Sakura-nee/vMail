@@ -1,0 +1,10 @@
+/.claude
+/.wrangler
+/dist
+/node_modules
+/.env
+/.env.local
+/.env.development
+/.env.test
+/.env.production
+/package-lock.json

@@ -1,0 +1,58 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vmail",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2025-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    // Vite builds the React SPA into dist/client; the Worker serves it.
+    // not_found_handling=single-page-application makes client-side routing work.
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    // Domain your Cloudflare Email Routing is configured for. Address claims are
+    // restricted to this domain. Override per-environment as needed.
+    "MAIL_DOMAIN": "YOUR_DOMAIN_HERE",
+    // Set to "true" to allow open registration; otherwise registration is closed
+    // (create the first user with `wrangler d1 execute`, see README).
+    "ALLOW_REGISTRATION": "true"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vmail-db",
+      "database_id": "DATABASE_ID_HERE",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BLOBS",
+      "bucket_name": "R2_BUCKET_NAME_HERE"
+    }
+  ],
+  // Per-user fan-out point for live SSE updates. In-memory only (no DO storage),
+  // declared as a SQLite-backed class so it works on the Workers free plan.
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "USER_CHANNEL",
+        "class_name": "UserChannel"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["UserChannel"]
+    }
+  ]
+  // Secrets (set via `wrangler secret put`):
+  //   SESSION_SECRET  - random string used to sign/derive session tokens
+  //   INGEST_SECRET   - bearer token required by POST /api/ingest
+}

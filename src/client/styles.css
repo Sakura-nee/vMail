@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/* Dark mode driven by a `.dark` class on <html> (toggled in theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Semantic tokens — referenced as bg-surface, text-fg, border-line, etc. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-danger: var(--danger);
+}
+
+:root {
+  --canvas: #f6f8fc;
+  --surface: #ffffff;
+  --surface-2: #eef1f6;
+  --line: #e1e5ec;
+  --fg: #1f2328;
+  --muted: #5f6b7a;
+  --accent: #2563eb;
+  --accent-fg: #ffffff;
+  --danger: #dc2626;
+}
+
+.dark {
+  --canvas: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1e222b;
+  --line: #2a2f3a;
+  --fg: #e6e8ec;
+  --muted: #8b93a1;
+  --accent: #4f8cff;
+  --accent-fg: #0b1220;
+  --danger: #ff6b6b;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--canvas);
+  color: var(--fg);
+}
+
+/* Sandboxed message frame keeps its own white background regardless of theme. */
+.msgframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #ffffff;
+}
