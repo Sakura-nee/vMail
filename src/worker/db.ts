@@ -78,12 +78,14 @@ export async function claimAddress(
   userId: number,
   address: string,
   label: string | null,
-): Promise<number> {
-  const res = await db
-    .prepare("INSERT INTO addresses (user_id, address, label) VALUES (?, ?, ?)")
+): Promise<AddressDTO> {
+  const row = await db
+    .prepare(
+      "INSERT INTO addresses (user_id, address, label) VALUES (?, ?, ?) RETURNING id, address, label, created_at",
+    )
     .bind(userId, address, label)
-    .run();
-  return res.meta.last_row_id as number;
+    .first<AddressDTO>();
+  return row as AddressDTO;
 }
 
 export async function deleteAddress(db: D1Database, userId: number, id: number): Promise<void> {

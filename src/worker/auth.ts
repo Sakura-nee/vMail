@@ -2,6 +2,9 @@ import { createMiddleware } from "hono/factory";
 import { getCookie } from "hono/cookie";
 import type { Env, Vars } from "./env";
 import { findSessionUser } from "./db";
+import { findUserByApiKeyHash, touchApiKey } from "./api-keys-db";
+
+export const API_KEY_PREFIX = "vmail_";
 
 const PBKDF2_ITERATIONS = 100_000;
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
@@ -17,6 +20,20 @@ export function randomHex(bytes = 32): string {
   const arr = new Uint8Array(bytes);
   crypto.getRandomValues(arr);
   return [...arr].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// SHA-256 hex. Used for API keys: the token is a 256-bit random value, so a
+// fast hash is sufficient (unlike low-entropy passwords, which need PBKDF2).
+export async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", enc.encode(input));
+  return toHex(digest);
+}
+
+// A full API key: prefix + 40 random hex chars. We store only its SHA-256 hash.
+export function generateApiKey(): { key: string; prefix: string } {
+  const secret = randomHex(20);
+  const key = `${API_KEY_PREFIX}${secret}`;
+  return { key, prefix: `${API_KEY_PREFIX}${secret.slice(0, 8)}` };
 }
 
 export async function hashPassword(password: string, salt: string): Promise<string> {
@@ -61,6 +78,22 @@ export const requireAuth = createMiddleware<{ Bindings: Env; Variables: Vars }>(
     const userId = await findSessionUser(c.env.DB, token);
     if (userId === null) return c.json({ error: "unauthorized" }, 401);
     c.set("userId", userId);
+    await next();
+  },
+);
+
+// Hono middleware for the public /api/v1 surface: requires a valid API key in
+// the Authorization header, sets c.var.userId to the key's owner.
+export const requireApiKey = createMiddleware<{ Bindings: Env; Variables: Vars }>(
+  async (c, next) => {
+    const header = c.req.header("Authorization") ?? "";
+    const key = header.replace(/^Bearer\s+/i, "").trim();
+    if (!key.startsWith(API_KEY_PREFIX)) return c.json({ error: "unauthorized" }, 401);
+    const keyHash = await sha256Hex(key);
+    const found = await findUserByApiKeyHash(c.env.DB, keyHash);
+    if (!found) return c.json({ error: "unauthorized" }, 401);
+    c.set("userId", found.user_id);
+    c.executionCtx.waitUntil(touchApiKey(c.env.DB, found.id));
     await next();
   },
 );

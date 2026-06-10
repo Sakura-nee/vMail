@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import type { Env, Vars } from "./env";
-import { requireAuth, safeEqual } from "./auth";
+import { requireApiKey, requireAuth, safeEqual } from "./auth";
 import authRoutes from "./routes/auth";
 import addressRoutes from "./routes/addresses";
-import emailRoutes from "./routes/emails";
+import keyRoutes from "./routes/keys";
+import { createEmailRoutes } from "./routes/emails";
 import { ingestEmail, streamToArrayBuffer } from "./email";
 
 export { UserChannel } from "./channel";
@@ -32,9 +33,17 @@ api.post("/ingest", async (c) => {
 // Everything below requires a session.
 api.use("/addresses/*", requireAuth);
 api.use("/emails/*", requireAuth);
+api.use("/keys/*", requireAuth);
 api.use("/events", requireAuth);
 api.route("/addresses", addressRoutes);
-api.route("/emails", emailRoutes);
+api.route("/emails", createEmailRoutes());
+api.route("/keys", keyRoutes);
+
+// Public REST API: same handlers as the session routes, but authenticated with
+// a per-user API key. The key's owner is the only user whose mail is visible.
+api.use("/v1/*", requireApiKey);
+api.route("/v1/emails", createEmailRoutes());
+api.route("/v1/addresses", addressRoutes);
 
 // Live updates: a per-user Durable Object holds the SSE connections and pushes
 // a "mail" event when new mail is ingested for that user.

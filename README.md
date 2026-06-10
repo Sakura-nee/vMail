@@ -99,9 +99,62 @@ curl -X POST http://localhost:5173/api/ingest \
 
 (`X-Envelope-To` should be an address you've claimed in Settings.)
 
+## REST API (v1)
+
+Read and manage your mail programmatically with a per-user **API key** — no
+browser session required. The frontend stays the place to manage keys; the API
+is for everything else.
+
+1. In vMail **Settings → API keys**, create a key. The full key
+   (`vmail_…`) is shown **once** — copy it then. Only its SHA-256 hash is stored.
+2. Send it on every request as `Authorization: Bearer <key>`.
+
+A key is bound to the user who created it and can only ever see that user's
+mail — the same `user_id` ownership filter that guards the web UI applies here.
+Keys have full access (read, modify, delete); revoke one anytime in Settings.
+
+Endpoints under `/api/v1` mirror the web app:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/emails?folder=inbox&unread=1&q=…&address=…&addressId=…&cursor=…` | List emails (paginated) |
+| `GET` | `/api/v1/emails/:id` | Email detail (HTML/text + attachments); marks read |
+| `PATCH` | `/api/v1/emails/:id` | Update `is_read` / `is_starred` / `folder` |
+| `DELETE` | `/api/v1/emails/:id[?purge=1]` | Move to trash, or purge permanently |
+| `GET` | `/api/v1/emails/:id/raw` | Download raw `.eml` |
+| `GET` | `/api/v1/emails/:id/attachments/:aid` | Download an attachment |
+| `GET` | `/api/v1/addresses` | List your claimed addresses |
+| `POST` | `/api/v1/addresses` | Claim a new address (`{ "address": "you@domain", "label": "…" }`) |
+
+A user can own multiple addresses; `address=you@domain` filters the list to
+mail received at that one address (`addressId=<n>` does the same by numeric id).
+
+```bash
+# List inbox
+curl https://your-worker.example.com/api/v1/emails?folder=inbox \
+  -H "Authorization: Bearer vmail_xxxxxxxx…"
+
+# List only mail sent to one of your addresses
+curl "https://your-worker.example.com/api/v1/emails?folder=inbox&address=you@domain" \
+  -H "Authorization: Bearer vmail_xxxxxxxx…"
+
+# Read one message
+curl https://your-worker.example.com/api/v1/emails/42 \
+  -H "Authorization: Bearer vmail_xxxxxxxx…"
+
+# Claim a new address
+curl -X POST https://your-worker.example.com/api/v1/addresses \
+  -H "Authorization: Bearer vmail_xxxxxxxx…" \
+  -H "Content-Type: application/json" \
+  -d '{"address":"alias@domain","label":"signups"}'
+```
+
+Missing or invalid key → `401 {"error":"unauthorized"}`.
+
 ## Data model
 
 - `users`, `sessions`
+- `api_keys` — per-user REST API keys (SHA-256 hash + display prefix only)
 - `addresses` — inbound addresses each user owns (recipient → user mapping)
 - `emails` — metadata + snippet + R2 keys (`raw_key`, `html_key`) + inline text
 - `attachments` — metadata + R2 key
@@ -115,9 +168,3 @@ R2 layout: `raw/{user}/{id}.eml`, `html/{user}/{id}.html`,
   same-origin) so hostile mail can't run code or read your session.
 - Passwords hashed with PBKDF2-SHA256 (100k iterations) via WebCrypto.
 - Session tokens are random, httpOnly, `Secure`, `SameSite=Lax`.
-
-## What is not verified here
-
-This repo compiles and the ingest path can be exercised via `/api/ingest`, but
-live Email Routing delivery and a real Cloudflare deploy require your account,
-domain, and the dashboard wiring above — those steps are not automated.

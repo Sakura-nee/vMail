@@ -10,13 +10,17 @@ import {
   patchEmail,
 } from "../emails-db";
 
-const app = new Hono<{ Bindings: Env; Variables: Vars }>();
-
 function parseFolder(v: string | undefined): Folder {
   return v === "trash" ? "trash" : "inbox";
 }
 
-app.get("/", async (c) => {
+// Factory so the same handlers can be mounted twice with different auth in
+// front: at /api/emails (session cookie) and /api/v1/emails (API key). All
+// handlers read the owner from c.var.userId, so they are auth-agnostic.
+export function createEmailRoutes() {
+  const app = new Hono<{ Bindings: Env; Variables: Vars }>();
+
+  app.get("/", async (c) => {
   const userId = c.get("userId");
   const q = c.req.query();
   const cursor = q.cursor ? Number(q.cursor) : null;
@@ -27,6 +31,7 @@ app.get("/", async (c) => {
     starred: q.starred === "1",
     q: q.q?.trim() || null,
     addressId: addressId && Number.isInteger(addressId) ? addressId : null,
+    address: q.address?.trim().toLowerCase() || null,
     cursor: cursor && Number.isInteger(cursor) ? cursor : null,
     limit: 50,
   });
@@ -136,4 +141,5 @@ app.get("/:id/attachments/:aid", async (c) => {
   });
 });
 
-export default app;
+  return app;
+}

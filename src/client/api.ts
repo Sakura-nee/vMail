@@ -1,5 +1,6 @@
 import type {
   AddressDTO,
+  ApiKeyDTO,
   EmailDetail,
   EmailListResponse,
   Folder,
@@ -86,4 +87,12 @@ export const api = {
     req<{ ok: true }>(`/api/emails/${id}${purge ? "?purge=1" : ""}`, { method: "DELETE" }),
   rawUrl: (id: number) => `/api/emails/${id}/raw`,
   attachmentUrl: (id: number, aid: number) => `/api/emails/${id}/attachments/${aid}`,
+
+  listApiKeys: () => req<{ keys: ApiKeyDTO[] }>("/api/keys"),
+  createApiKey: (name: string) =>
+    req<{ key: string; apiKey: ApiKeyDTO }>("/api/keys", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  deleteApiKey: (id: number) => req<{ ok: true }>(`/api/keys/${id}`, { method: "DELETE" }),
 };

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import type { AddressDTO } from "../../shared/types";
+import type { AddressDTO, ApiKeyDTO } from "../../shared/types";
 import { api, ApiError } from "../api";
 
 export function Settings() {
@@ -13,10 +13,49 @@ export function Settings() {
   const [next, setNext] = useState("");
   const [pwMsg, setPwMsg] = useState<string | null>(null);
 
+  const [keys, setKeys] = useState<ApiKeyDTO[]>([]);
+  const [keyName, setKeyName] = useState("");
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const [newKey, setNewKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
   const refresh = () => api.addresses().then((r) => setAddresses(r.addresses)).catch(() => {});
+  const refreshKeys = () => api.listApiKeys().then((r) => setKeys(r.keys)).catch(() => {});
   useEffect(() => {
     refresh();
+    refreshKeys();
   }, []);
+
+  async function createKey(e: FormEvent) {
+    e.preventDefault();
+    setKeyError(null);
+    setNewKey(null);
+    setCopied(false);
+    try {
+      const r = await api.createApiKey(keyName.trim());
+      setNewKey(r.key);
+      setKeyName("");
+      refreshKeys();
+    } catch (err) {
+      setKeyError(err instanceof ApiError ? err.message : "failed");
+    }
+  }
+
+  async function removeKey(id: number) {
+    if (!confirm("Revoke this API key? Apps using it will stop working.")) return;
+    await api.deleteApiKey(id);
+    refreshKeys();
+  }
+
+  async function copyKey() {
+    if (!newKey) return;
+    try {
+      await navigator.clipboard.writeText(newKey);
+      setCopied(true);
+    } catch {
+      /* clipboard may be blocked; user can select manually */
+    }
+  }
 
   async function addAddress(e: FormEvent) {
     e.preventDefault();
@@ -108,6 +147,69 @@ export function Settings() {
             </button>
           </form>
           {addrError && <div className="text-sm text-danger">{addrError}</div>}
+        </section>
+
+        <section className={card}>
+          <h2 className="text-lg font-semibold">API keys</h2>
+          <p className="text-sm text-muted">
+            Use an API key to read your mail programmatically via the REST API. Send it as
+            <code className="mx-1 rounded bg-surface-2 px-1">Authorization: Bearer &lt;key&gt;</code>
+            to <code className="rounded bg-surface-2 px-1">/api/v1/emails</code>. A key only ever
+            sees your own mail.
+          </p>
+
+          {newKey && (
+            <div className="flex flex-col gap-2 rounded-lg border border-accent bg-surface-2 p-3">
+              <span className="text-sm font-medium">
+                Copy your new key now — it won't be shown again.
+              </span>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 truncate rounded bg-canvas px-2 py-1 text-sm">{newKey}</code>
+                <button
+                  className="rounded-lg bg-accent px-3 py-1 text-sm font-medium text-accent-fg hover:opacity-90"
+                  onClick={copyKey}
+                >
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <ul className="flex flex-col gap-2">
+            {keys.map((k) => (
+              <li
+                key={k.id}
+                className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2"
+              >
+                <span className="min-w-0 truncate text-sm">
+                  {k.name}
+                  <span className="text-muted"> — {k.prefix}…</span>
+                  <span className="text-muted">
+                    {k.last_used_at ? ` · last used ${k.last_used_at}` : " · never used"}
+                  </span>
+                </span>
+                <button className="text-sm text-danger hover:underline" onClick={() => removeKey(k.id)}>
+                  Revoke
+                </button>
+              </li>
+            ))}
+            {keys.length === 0 && <li className="text-sm text-muted">No API keys yet</li>}
+          </ul>
+          <form className="flex flex-wrap gap-2" onSubmit={createKey}>
+            <input
+              className={`${field} min-w-36 flex-1`}
+              placeholder="Key name (e.g. my-script)"
+              value={keyName}
+              onChange={(e) => setKeyName(e.target.value)}
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg hover:opacity-90"
+            >
+              Create key
+            </button>
+          </form>
+          {keyError && <div className="text-sm text-danger">{keyError}</div>}
         </section>
 
         <section className={card}>

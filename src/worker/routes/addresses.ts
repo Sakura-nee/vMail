@@ -23,8 +23,8 @@ app.post("/", async (c) => {
   if (await addressOwner(c.env.DB, address)) {
     return c.json({ error: "address already claimed" }, 409);
   }
-  const id = await claimAddress(c.env.DB, c.get("userId"), address, label);
-  return c.json({ address: { id, address, label, created_at: "" } });
+  const created = await claimAddress(c.env.DB, c.get("userId"), address, label);
+  return c.json({ address: created }, 201);
 });
 
 app.delete("/:id", async (c) => {
