@@ -45,6 +45,14 @@ export interface EmailDetail extends EmailListItem {
   attachments: AttachmentDTO[];
 }
 
+export interface ApiKeyDTO {
+  id: number;
+  name: string;
+  prefix: string;
+  last_used_at: string | null;
+  created_at: string;
+}
+
 export interface EmailListResponse {
   emails: EmailListItem[];
   cursor: number | null;

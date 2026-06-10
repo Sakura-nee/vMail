@@ -9,6 +9,7 @@ export interface ListOpts {
   starred: boolean;
   q: string | null;
   addressId: number | null;
+  address: string | null; // filter by recipient address (to_address)
   cursor: number | null; // id to page before (descending)
   limit: number;
 }
@@ -26,6 +27,10 @@ export async function listEmails(
   if (opts.addressId !== null) {
     where.push("address_id = ?");
     binds.push(opts.addressId);
+  }
+  if (opts.address !== null) {
+    where.push("to_address = ?");
+    binds.push(opts.address);
   }
   if (opts.q) {
     where.push("(subject LIKE ? OR from_address LIKE ? OR snippet LIKE ?)");
